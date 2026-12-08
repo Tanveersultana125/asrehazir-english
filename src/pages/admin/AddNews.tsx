@@ -1,35 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { db, auth } from '../../lib/firebase';
-import { collection, addDoc, serverTimestamp, query, orderBy, limit, getDocs, onSnapshot } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp, query, orderBy, limit, getDocs } from 'firebase/firestore';
 import { uploadImage } from '../../lib/cloudinary';
-import { Image as ImageIcon, Send, Layout, Type, FileText, Tag, Trash2, Sparkles, CheckCircle2, List, Activity, Hash, Loader, X } from 'lucide-react';
+import { Image as ImageIcon, Send, Layout, Type, FileText, Tag, Trash2, Sparkles, CheckCircle2, List, Activity, Hash, Loader, X, ChevronDown } from 'lucide-react';
 
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 import ConfirmationModal from '../../components/admin/ConfirmationModal';
 import Toast from '../../components/ui/Toast';
-
-interface CategoryDoc {
-    id: string;
-    name: string;
-    subCategories: string[];
-    order: number;
-}
-
-// Fallback categories — matches the navbar exactly.
-// Used when Firestore rules are not yet configured or collection is empty.
-const FALLBACK_CATEGORIES: CategoryDoc[] = [
-    { id: 'f1', name: 'World News', subCategories: ['Top Stories', 'Middle East', 'International', 'Diplomacy'], order: 1 },
-    { id: 'f2', name: 'National News', subCategories: ['Top Stories', 'South India', 'Politics', 'Governance', 'States'], order: 2 },
-    { id: 'f3', name: 'Hyderabad', subCategories: ['Local News', 'Crime', 'Politics', 'Business', 'Events'], order: 3 },
-    { id: 'f4', name: 'Telangana', subCategories: ['Local News', 'Politics', 'Development', 'Agriculture'], order: 4 },
-    { id: 'f5', name: 'Andhra Pradesh', subCategories: ['Local News', 'Politics', 'Development', 'Business'], order: 5 },
-    { id: 'f6', name: 'Photos', subCategories: ['Top Stories', 'Politics', 'Sports', 'Entertainment', 'Events'], order: 6 },
-    { id: 'f7', name: 'Videos', subCategories: ['News', 'Events', 'Interviews', 'Viral'], order: 7 },
-    { id: 'f8', name: 'Articles & Essays', subCategories: ['Editorial', 'Analysis', 'Opinion', 'Special Reports'], order: 8 },
-    { id: 'f9', name: 'Sports & Entertainment', subCategories: ['Cricket', 'Cinema', 'OTT', 'Lifestyle'], order: 9 },
-    { id: 'f10', name: 'Crime & Accidents', subCategories: ['Local Crime', 'Investigation', 'Security', 'Accidents'], order: 10 },
-];
+import { PAGE_SECTIONS, categoriesForSection, normalizeSection, useNewsCategories } from '../../lib/newsTaxonomy';
 
 
 const AddNews: React.FC = () => {
@@ -51,53 +30,22 @@ const AddNews: React.FC = () => {
     const [isMediaLibraryOpen, setIsMediaLibraryOpen] = useState(false);
     const [mediaLibrary, setMediaLibrary] = useState<string[]>([]);
 
-    // Dynamic categories from Firestore
-    const [categories, setCategories] = useState<CategoryDoc[]>([]);
-    const [catsLoading, setCatsLoading] = useState(true);
+    // Categories shared with the portal + Edit modal
+    const { categories, loading: catsLoading } = useNewsCategories();
 
     // Modal and toast
     const [isClearModalOpen, setIsClearModalOpen] = useState(false);
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
-    // Load categories from Firestore in real-time; fall back to defaults on error/empty
+    // Pick a valid default category once categories are known
     useEffect(() => {
-        const unsub = onSnapshot(
-            query(collection(db, 'categories_english'), orderBy('order', 'asc')),
-            (snap) => {
-                const cats = snap.docs.map(d => ({ id: d.id, ...d.data() })) as CategoryDoc[];
-
-                // Merge Firestore categories with Fallbacks to ensure required items like 'South India' are ALWAYS there
-                const merged = [...FALLBACK_CATEGORIES];
-                cats.forEach(dbCat => {
-                    const existingIdx = merged.findIndex(m => m.name === dbCat.name);
-                    if (existingIdx > -1) {
-                        // Merge sub-categories, avoiding duplicates
-                        const combinedSubs = Array.from(new Set([...merged[existingIdx].subCategories, ...dbCat.subCategories]));
-                        merged[existingIdx] = { ...dbCat, subCategories: combinedSubs };
-                    } else {
-                        merged.push(dbCat);
-                    }
-                });
-
-                setCategories(merged.sort((a, b) => a.order - b.order));
-                setCatsLoading(false);
-                if (!category) {
-                    setCategory(merged[0].name);
-                    setSubCategory(merged[0].subCategories?.[0] || '');
-                }
-            },
-            (_err) => {
-                // Permission denied or network issue — use fallback
-                setCategories(FALLBACK_CATEGORIES);
-                setCatsLoading(false);
-                if (!category) {
-                    setCategory(FALLBACK_CATEGORIES[0].name);
-                    setSubCategory(FALLBACK_CATEGORIES[0].subCategories[0]);
-                }
-            }
-        );
-        return () => unsub();
-    }, []);
+        if (catsLoading || category) return;
+        const first = categoriesForSection(section, categories)[0];
+        if (first) {
+            setCategory(first.name);
+            setSubCategory(first.subCategories[0] || '');
+        }
+    }, [catsLoading, categories, category, section]);
 
     // Load draft
     useEffect(() => {
@@ -109,7 +57,7 @@ const AddNews: React.FC = () => {
             setContent(data.content || '');
             setCategory(data.category || 'World News');
             setSubCategory(data.subCategory || 'Top Stories');
-            setSection(data.section || 'Top Stories');
+            setSection(normalizeSection(data.section));
             setVideoUrl(data.videoUrl || '');
             setHashtags(data.hashtags || '');
             setShowInLive(data.showInLive || false);
@@ -162,6 +110,16 @@ const AddNews: React.FC = () => {
         localStorage.removeItem('asre-hazir-draft');
         setIsClearModalOpen(false);
         setToast({ message: 'Draft cleared successfully', type: 'success' });
+    };
+
+    // Changing Page Section narrows the category list (e.g. South India -> only south states)
+    const handleSectionChange = (val: string) => {
+        setSection(val);
+        const allowed = categoriesForSection(val, categories);
+        if (!allowed.some(c => c.name === category) && allowed[0]) {
+            setCategory(allowed[0].name);
+            setSubCategory(allowed[0].subCategories[0] || '');
+        }
     };
 
     const handleCategoryChange = (val: string) => {
@@ -300,7 +258,11 @@ const AddNews: React.FC = () => {
 
     const currentCat = categories.find(c => c.name === category);
     const currentSubCategories = currentCat?.subCategories || [];
-    const SECTIONS = ['Top Stories', 'South India', 'Breaking News', 'Must Watch', 'Latest News', 'Regional'];
+    const sectionDef = PAGE_SECTIONS.find(s => s.name === section);
+    // Keep a legacy value selectable when editing older posts
+    const SECTIONS = sectionDef ? PAGE_SECTIONS.map(s => s.name) : [...PAGE_SECTIONS.map(s => s.name), section];
+    const visibleCategories = categoriesForSection(section, categories);
+    const SELECT_CLS = 'w-full h-14 pl-5 pr-12 rounded-2xl border border-gray-200 bg-gray-50 hover:border-primary/40 focus:border-primary focus:bg-white focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-sm text-gray-900 appearance-none cursor-pointer truncate';
 
     if (catsLoading) {
         return (
@@ -436,13 +398,19 @@ const AddNews: React.FC = () => {
                                     <label className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-gray-400">
                                         <Sparkles className="w-3.5 h-3.5 text-primary" /> Page Section
                                     </label>
+                                    <div className="relative">
                                     <select
                                         value={section}
-                                        onChange={(e) => setSection(e.target.value)}
-                                        className="w-full p-4 rounded-xl border border-gray-100 bg-gray-50 focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-xs h-14"
+                                        onChange={(e) => handleSectionChange(e.target.value)}
+                                        className={SELECT_CLS}
                                     >
                                         {SECTIONS.map(s => <option key={s} value={s}>{s}</option>)}
                                     </select>
+                                    <ChevronDown size={18} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-primary" />
+                                    </div>
+                                    <p className="text-[10px] font-bold text-gray-400 pl-1">
+                                        Appears in: <span className="text-primary">{sectionDef?.where || 'Not shown in a homepage block'}</span>
+                                    </p>
                                 </div>
 
                                 {/* Category Selection */}
@@ -450,15 +418,18 @@ const AddNews: React.FC = () => {
                                     <label className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-gray-400">
                                         <Tag className="w-3.5 h-3.5 text-primary" /> News Category
                                     </label>
+                                    <div className="relative">
                                     <select
                                         value={category}
                                         onChange={(e) => handleCategoryChange(e.target.value)}
-                                        className="w-full p-4 rounded-xl border border-gray-100 bg-gray-50 focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-xs h-14"
+                                        className={SELECT_CLS}
                                     >
-                                        {categories.map(cat => (
+                                        {visibleCategories.map(cat => (
                                             <option key={cat.name} value={cat.name}>{cat.name}</option>
                                         ))}
                                     </select>
+                                    <ChevronDown size={18} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-primary" />
+                                    </div>
                                 </div>
 
 
@@ -467,10 +438,11 @@ const AddNews: React.FC = () => {
                                     <label className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-gray-400">
                                         <Layout className="w-3.5 h-3.5 text-primary" /> Sub-category
                                     </label>
+                                    <div className="relative">
                                     <select
                                         value={subCategory}
                                         onChange={(e) => setSubCategory(e.target.value)}
-                                        className="w-full p-4 rounded-xl border border-gray-100 bg-gray-50 focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-xs h-14"
+                                        className={SELECT_CLS}
                                     >
                                         {currentSubCategories.length > 0 ? (
                                             currentSubCategories.map(sub => (
@@ -480,6 +452,8 @@ const AddNews: React.FC = () => {
                                             <option value="General">General</option>
                                         )}
                                     </select>
+                                    <ChevronDown size={18} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-primary" />
+                                    </div>
                                 </div>
 
                             </div>

@@ -2,10 +2,11 @@ import React, { useState } from 'react';
 import { db, storage } from '../../lib/firebase';
 import { doc, updateDoc, collection, query, orderBy, limit, getDocs } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { X, Save, Image as ImageIcon, Layout, Type, FileText, Tag, Loader2, List, Hash, Activity, Sparkles } from 'lucide-react';
+import { X, Save, Image as ImageIcon, Layout, Type, FileText, Tag, Loader2, List, Hash, Activity, Sparkles, ChevronDown } from 'lucide-react';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 import { type NewsArticle } from '../../hooks/useNews';
+import { PAGE_SECTIONS, categoriesForSection, normalizeSection, useNewsCategories } from '../../lib/newsTaxonomy';
 
 interface EditNewsModalProps {
     article: NewsArticle;
@@ -13,24 +14,15 @@ interface EditNewsModalProps {
     onSuccess: () => void;
 }
 
-const CATEGORIES = [
-    { name: 'World News', subCategories: ['Top Stories', 'Middle East', 'International', 'Diplomacy'] },
-    { name: 'National News', subCategories: ['Top Stories', 'Politics', 'Governance', 'States', 'South India'] },
-    { name: 'Deccan News', subCategories: ['Hyderabad', 'Telangana', 'Andhra Pradesh'] },
-    { name: 'Articles & Essays', subCategories: ['Editorial', 'Analysis', 'Opinion', 'Special Reports'] },
-    { name: 'Sports & Entertainment', subCategories: ['Cricket', 'Cinema', 'OTT', 'Lifestyle'] },
-    { name: 'Crime & Accidents', subCategories: ['Local Crime', 'Investigation', 'Security', 'Accidents'] },
-    { name: 'Photos', subCategories: ['Top Stories', 'Politics', 'Sports', 'Entertainment', 'Events'] },
-    { name: 'Videos', subCategories: ['News', 'Events', 'Interviews', 'Viral'] }
-];
-
 const LIVE_CATEGORIES = ['World News', 'National News', 'Deccan News', 'Sports & Entertainment'];
 
 const EditNewsModal: React.FC<EditNewsModalProps> = ({ article, onClose, onSuccess }) => {
     const [title, setTitle] = useState(article.title);
     const [subHeadline, setSubHeadline] = useState(article.subHeadline || '');
     const [content, setContent] = useState(article.content);
+    const [section, setSection] = useState(normalizeSection(article.section));
     const [category, setCategory] = useState(article.category);
+    const { categories } = useNewsCategories();
     const [subCategory, setSubCategory] = useState(article.subCategory || 'Top Stories');
     const [hashtags, setHashtags] = useState(article.hashtags?.join(', ') || '');
     const [showInLive, setShowInLive] = useState(article.showInLive || article.isLive || false);
@@ -54,9 +46,18 @@ const EditNewsModal: React.FC<EditNewsModalProps> = ({ article, onClose, onSucce
         }
     };
 
+    const handleSectionChange = (val: string) => {
+        setSection(val);
+        const allowed = categoriesForSection(val, categories);
+        if (!allowed.some(c => c.name === category) && allowed[0]) {
+            setCategory(allowed[0].name);
+            setSubCategory(allowed[0].subCategories[0] || '');
+        }
+    };
+
     const handleCategoryChange = (val: string) => {
         setCategory(val);
-        const cat = CATEGORIES.find(c => c.name === val);
+        const cat = categories.find(c => c.name === val);
         if (cat) {
             setSubCategory(cat.subCategories[0]);
         }
@@ -130,6 +131,7 @@ const EditNewsModal: React.FC<EditNewsModalProps> = ({ article, onClose, onSucce
                 title,
                 subHeadline,
                 content,
+                section,
                 category,
                 subCategory,
                 hashtags: hashtags.split(',').map(s => s.trim()).filter(Boolean),
@@ -151,7 +153,14 @@ const EditNewsModal: React.FC<EditNewsModalProps> = ({ article, onClose, onSucce
         }
     };
 
-    const currentSubCategories = CATEGORIES.find(c => c.name === category)?.subCategories || [];
+    // Keep the post's current values selectable even if they're legacy / not in the list
+    const withCurrent = (list: string[], current: string) => (current && !list.includes(current) ? [...list, current] : list);
+    const sectionDef = PAGE_SECTIONS.find(s => s.name === section);
+    const sectionOptions = withCurrent(PAGE_SECTIONS.map(s => s.name), section);
+    const categoryOptions = withCurrent(categoriesForSection(section, categories).map(c => c.name), category);
+    const currentSubCategories = withCurrent(categories.find(c => c.name === category)?.subCategories || [], subCategory);
+    const SELECT_CLS = 'w-full h-14 pl-5 pr-12 rounded-2xl border border-gray-200 bg-gray-50 hover:border-primary/40 focus:border-primary focus:bg-white focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-sm text-gray-900 appearance-none cursor-pointer truncate';
+    const chevron = <ChevronDown size={18} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-primary" />;
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-300">
@@ -242,31 +251,45 @@ const EditNewsModal: React.FC<EditNewsModalProps> = ({ article, onClose, onSucce
                         </div>
                     </div>
 
-                    {/* Meta Selects */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    {/* Meta Selects — same lists as the Add News form */}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
                         <div className="space-y-4">
                             <label className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-gray-400">
-                                <Tag className="w-3.5 h-3.5 text-primary" /> Category
+                                <Sparkles className="w-3.5 h-3.5 text-primary" /> Page Section
                             </label>
-                            <select
-                                value={category}
-                                onChange={(e) => handleCategoryChange(e.target.value)}
-                                className="w-full p-4 rounded-2xl border border-gray-100 bg-gray-50 focus:ring-4 focus:ring-primary/10 outline-none transition-all appearance-none cursor-pointer font-bold text-sm h-14"
-                            >
-                                {CATEGORIES.map(cat => <option key={cat.name} value={cat.name}>{cat.name}</option>)}
-                            </select>
+                            <div className="relative">
+                                <select value={section} onChange={(e) => handleSectionChange(e.target.value)} className={SELECT_CLS}>
+                                    {sectionOptions.map(s => <option key={s} value={s}>{s}</option>)}
+                                </select>
+                                {chevron}
+                            </div>
+                            <p className="text-[10px] font-bold text-gray-400 pl-1">
+                                Appears in: <span className="text-primary">{sectionDef?.where || 'Not shown in a homepage block'}</span>
+                            </p>
                         </div>
                         <div className="space-y-4">
                             <label className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-gray-400">
-                                <Layout className="w-3.5 h-3.5 text-primary" /> Subsection
+                                <Tag className="w-3.5 h-3.5 text-primary" /> News Category
                             </label>
-                            <select
-                                value={subCategory}
-                                onChange={(e) => setSubCategory(e.target.value)}
-                                className="w-full p-4 rounded-2xl border border-gray-100 bg-gray-50 focus:ring-4 focus:ring-primary/10 outline-none transition-all appearance-none cursor-pointer font-bold text-sm h-14"
-                            >
-                                {currentSubCategories.map(sub => <option key={sub} value={sub}>{sub}</option>)}
-                            </select>
+                            <div className="relative">
+                                <select value={category} onChange={(e) => handleCategoryChange(e.target.value)} className={SELECT_CLS}>
+                                    {categoryOptions.map(c => <option key={c} value={c}>{c}</option>)}
+                                </select>
+                                {chevron}
+                            </div>
+                        </div>
+                        <div className="space-y-4">
+                            <label className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-gray-400">
+                                <Layout className="w-3.5 h-3.5 text-primary" /> Sub-category
+                            </label>
+                            <div className="relative">
+                                <select value={subCategory} onChange={(e) => setSubCategory(e.target.value)} className={SELECT_CLS}>
+                                    {currentSubCategories.length > 0
+                                        ? currentSubCategories.map(sub => <option key={sub} value={sub}>{sub}</option>)
+                                        : <option value="General">General</option>}
+                                </select>
+                                {chevron}
+                            </div>
                         </div>
                     </div>
 

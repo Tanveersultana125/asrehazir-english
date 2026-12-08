@@ -8,6 +8,7 @@ import { Zap } from 'lucide-react';
 interface NewsItem {
     id: string;
     title: string;
+    section?: string;
 }
 
 export const NewsTicker: React.FC = () => {
@@ -17,15 +18,19 @@ export const NewsTicker: React.FC = () => {
         const q = query(
             collection(db, 'news'),
             orderBy('createdAt', 'desc'),
-            limit(10)
+            limit(20)
         );
 
         const unsubscribe = onSnapshot(q, (snapshot) => {
             const fetchedPosts = snapshot.docs.map(doc => ({
                 id: doc.id,
-                title: doc.data().title
+                title: doc.data().title,
+                section: doc.data().section
             } as NewsItem));
-            setPosts(fetchedPosts);
+            // Posts marked "Breaking News" in admin come first
+            const breaking = fetchedPosts.filter(p => p.section === 'Breaking News');
+            const others = fetchedPosts.filter(p => p.section !== 'Breaking News');
+            setPosts([...breaking, ...others].slice(0, 10));
         });
 
         return () => unsubscribe();
@@ -48,9 +53,9 @@ export const NewsTicker: React.FC = () => {
 
             {/* Scrolling Track Container */}
             <div className="flex-1 overflow-hidden relative flex items-center">
-                <div className="flex items-center whitespace-nowrap animate-ticker gap-10">
+                <div className="flex items-center whitespace-nowrap animate-ticker">
                     {[...Array(3)].map((_, i) => (
-                        <div key={i} className="flex items-center shrink-0 gap-10">
+                        <div key={i} className="flex items-center shrink-0 gap-10 pr-10">
                             {displayPosts.map((post) => (
                                 <Link
                                     key={`${i}-${post.id}`}

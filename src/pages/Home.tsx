@@ -10,6 +10,7 @@ import { useNews } from '../hooks/useNews';
 import { useState, useEffect } from 'react';
 import { db } from '../lib/firebase';
 import { doc, onSnapshot } from 'firebase/firestore';
+import { normalizeSection } from '../lib/newsTaxonomy';
 
 const stripHtml = (html: string) => {
     const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -37,8 +38,16 @@ export function Home() {
         );
     }
 
+    // Posts tagged with a Page Section (from admin) are pinned to the top of that block;
+    // remaining slots are filled with the newest posts so blocks are never empty.
+    const bySection = (sec: string, start: number, end: number) => {
+        const tagged = news.filter(n => normalizeSection(n.section) === sec);
+        const rest = news.filter(n => normalizeSection(n.section) !== sec);
+        return [...tagged, ...rest.slice(start)].slice(0, end - start);
+    };
+
     // Process news into sections
-    const heroNews = news.slice(0, 6);
+    const heroNews = bySection('Top Stories', 0, 6);
     const heroLeadStory = heroNews[0] ? {
         id: heroNews[0].id,
         title: heroNews[0].title,
@@ -59,7 +68,7 @@ export function Home() {
         titleFont: item.titleFont
     }));
 
-    const latestNewsItems = news.slice(0, 10).map(item => ({
+    const latestNewsItems = bySection('Latest News', 0, 10).map(item => ({
         id: item.id,
         location: item.category,
         title: item.title,
@@ -87,7 +96,7 @@ export function Home() {
     }));
 
 
-    const regionalItems = news.slice(10, 16).map(item => ({
+    const regionalItems = bySection('South India', 10, 16).map(item => ({
         id: item.id,
         time: formatTime(item.createdAt),
         title: item.title,
@@ -150,7 +159,7 @@ export function Home() {
                     {/* 2. Articles & Essays (Moved UP) */}
                     <CategoryGridSection
                         category="Articles & Essays"
-                        items={news.filter(n => n.category === 'Articles & Essays' || n.category === 'Business' || n.category === 'Technology')}
+                        items={news.filter(n => n.section === 'Articles & Essays' || n.category === 'Articles & Essays' || n.category === 'Business' || n.category === 'Technology')}
                         formatTime={formatTime}
                     />
 
