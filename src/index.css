@@ -54,6 +54,10 @@
     box-sizing: border-box;
     word-wrap: break-word;
     overflow-wrap: break-word;
+  }
+
+  /* Width cap for the portal only — the e-paper (/epaper) needs zoom beyond 100% */
+  :where(*:not(.epaper-root, .epaper-root *)) {
     max-width: 100%;
   }
 
@@ -136,9 +140,10 @@
 @layer utilities {
   @media (max-width: 768px) {
 
-    .grid,
-    .layout,
-    .row {
+    /* Mobile layout fixes for the portal — skipped inside the e-paper (/epaper) */
+    .grid:not(.epaper-root *),
+    .layout:not(.epaper-root *),
+    .row:not(.epaper-root *) {
       display: flex !important;
       flex-direction: column !important;
       gap: 1.5rem !important;
@@ -146,8 +151,8 @@
       max-width: 100% !important;
     }
 
-    .container,
-    .mx-auto {
+    .container:not(.epaper-root *),
+    .mx-auto:not(.epaper-root *) {
       width: 100% !important;
       max-width: 100% !important;
       padding-left: 1rem !important;
@@ -157,7 +162,7 @@
     }
 
     /* Target any specific width-defined elements */
-    [style*="width:"] {
+    [style*="width:"]:not(.epaper-root *) {
       max-width: 100% !important;
     }
   }

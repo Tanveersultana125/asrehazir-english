@@ -1,0 +1,122 @@
+@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap');
+
+
+
+.epaper-root {
+  --bg-main: #FFFFFF;
+  --bg-card: #F9FAFB;
+  --border-subtle: rgba(0, 0, 0, 0.08);
+  --accent-gold: #AA792D;
+  --secondary-dark: #2B2523;
+}
+
+/* E-paper is a full-screen app inside the portal (no page scroll, own header) */
+.epaper-root {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-main);
+  color: var(--secondary-dark);
+  font-family: 'Montserrat', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  letter-spacing: -0.01em;
+}
+
+/* Typography Overrides */
+.epaper-root h1,
+.epaper-root h2,
+.epaper-root h3,
+.epaper-root h4,
+.epaper-root .font-heading {
+  font-family: 'Montserrat', sans-serif;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+  color: var(--secondary-dark);
+}
+
+/* Scrollbar Styling */
+.epaper-root ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.epaper-root ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.epaper-root ::-webkit-scrollbar-thumb {
+  background: rgba(170, 121, 45, 0.2);
+  border-radius: 10px;
+}
+
+.epaper-root ::-webkit-scrollbar-thumb:hover {
+  background: rgba(170, 121, 45, 0.4);
+}
+
+/* Premium Utilities */
+.glass-panel {
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--border-subtle);
+}
+
+.premium-card {
+  background: #FFFFFF;
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 4px 20px -5px rgba(0, 0, 0, 0.05);
+  border-radius: 16px;
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.premium-card:hover {
+  border-color: var(--accent-gold);
+  box-shadow: 0 12px 30px -10px rgba(170, 121, 45, 0.15);
+  transform: translateY(-2px);
+}
+
+/* Original Epaper Styles Restored/Maintained */
+.epaper-page-container {
+  position: relative;
+  display: inline-block;
+  user-select: none;
+}
+
+.epaper-image {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+.epaper-click-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  cursor: pointer !important;
+  background: transparent;
+  pointer-events: auto !important;
+}
+
+.react-transform-component,
+.react-transform-wrapper,
+.epaper-page-container,
+.epaper-image {
+  cursor: default !important;
+}
+/* Shimmer for e-paper page skeletons */
+@keyframes epaper-shimmer {
+  100% { transform: translateX(100%); }
+}
+
+/* Undo the portal's global `* { max-width: 100% }` inside the e-paper (zoom > 100% needs it) */
+:where(.epaper-root) * {
+  max-width: none;
+}
+
+/* Keep the e-paper's own font (portal's font-sans is Inter) */
+.epaper-root .font-sans {
+  font-family: 'Montserrat', system-ui, -apple-system, sans-serif;
+}

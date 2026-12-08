@@ -127,10 +127,10 @@ export function Header() {
                                     Urdu Portal
                                 </a>
                                 <span className="text-gray-300">|</span>
-                                <a href="https://asre-hazir-epaper.vercel.app?view=latest" target="_blank" rel="noreferrer" className="flex items-center gap-1.5 uppercase font-black hover:text-primary transition-colors text-primary">
+                                <Link to="/epaper" className="flex items-center gap-1.5 uppercase font-black hover:text-primary transition-colors text-primary">
                                     <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
                                     Electronic Edition
-                                </a>
+                                </Link>
                             </div>
                             <div className="flex items-center gap-6">
                                 <div className="flex gap-4 items-center text-gray-400">
@@ -175,7 +175,7 @@ export function Header() {
                         {/* Right side buttons */}
                         <div className="flex items-center gap-1 md:gap-4 ml-auto">
                             <div className="hidden md:flex items-center gap-2 mr-4">
-                                <a href="https://asre-hazir-epaper.vercel.app?view=latest" target="_blank" rel="noreferrer" className="px-4 py-2 border-2 border-primary text-primary rounded-xl font-black uppercase text-[10px] hover:bg-primary hover:text-white transition-all shadow-lg shadow-primary/10">E-Paper</a>
+                                <Link to="/epaper" className="px-4 py-2 border-2 border-primary text-primary rounded-xl font-black uppercase text-[10px] hover:bg-primary hover:text-white transition-all shadow-lg shadow-primary/10">E-Paper</Link>
                                 <a href="https://asrehazir-urdu.vercel.app" target="_blank" rel="noreferrer" className="px-4 py-2 bg-zinc-900 text-white rounded-xl font-black uppercase text-[10px] hover:bg-black transition-all shadow-xl shadow-zinc-900/10">اردو پورٹل</a>
                             </div>
                             <button
@@ -371,14 +371,13 @@ export function Header() {
                             <div className="pt-6">
                                 {/* Portal Links for Mobile */}
                                 <div className="grid grid-cols-2 gap-3 mb-4">
-                                    <a
-                                        href="https://asre-hazir-epaper.vercel.app?view=latest"
-                                        target="_blank"
-                                        rel="noreferrer"
+                                    <Link
+                                        to="/epaper"
+                                        onClick={() => setIsMenuOpen(false)}
                                         className="flex items-center justify-center gap-2 border-2 border-primary text-primary py-3 font-black uppercase text-xs rounded-xl hover:bg-primary hover:text-white transition-all"
                                     >
                                         📰 E-Paper
-                                    </a>
+                                    </Link>
                                     <a
                                         href="https://asrehazir-urdu.vercel.app"
                                         target="_blank"

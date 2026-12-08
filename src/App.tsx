@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Layout } from './Layout';
 import { Home } from './pages/Home';
@@ -18,6 +19,15 @@ import SavedNews from './pages/SavedNews';
 import { SearchPage } from './pages/SearchPage';
 import { LivePage } from './pages/LivePage';
 import ScrollToTop from './components/ScrollToTop';
+
+// E-paper (reader + its admin) is loaded only when someone opens /epaper
+const EpaperApp = lazy(() => import('./epaper/EpaperApp'));
+
+const EpaperLoading = () => (
+  <div className="fixed inset-0 flex items-center justify-center bg-white">
+    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+  </div>
+);
 
 function App() {
   return (
@@ -74,6 +84,16 @@ function App() {
           <Route path="users" element={<ManageUsers />} />
           <Route path="settings" element={<AppSettings />} />
         </Route>
+
+        {/* E-Paper (full-screen, has its own header) */}
+        <Route
+          path="/epaper/*"
+          element={
+            <Suspense fallback={<EpaperLoading />}>
+              <EpaperApp />
+            </Suspense>
+          }
+        />
 
         {/* Catch-all 404 - Redirect to Home */}
         <Route path="*" element={<Navigate to="/" replace />} />

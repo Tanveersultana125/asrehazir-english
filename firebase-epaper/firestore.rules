@@ -1,0 +1,57 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // 🎭 SECURITY HELPERS
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+      );
+    }
+
+    // 🗞️ EDITIONS, PAGES & ARTICLES (Public for Readers, Admin for Management)
+    match /epaper_editions/{editionId} {
+      allow read: if true; 
+      allow update: if (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readers'])) || isAdmin();
+      allow create, delete: if isAdmin();
+    }
+
+    match /epaper_pages/{pageId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /epaper_articles/{articleId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // 📰 NEWS ARTICLES (General News Feed)
+    match /news/{articleId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // 👤 USER PROFILES
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && request.auth.uid == userId && request.resource.data.role == 'user';
+      allow update: if isSignedIn() && (
+        (request.auth.uid == userId && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role']))
+        || isAdmin()
+      );
+      allow delete: if isAdmin();
+    }
+
+    // 🛡️ DEFAULT: DENY EVERYTHING ELSE
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
