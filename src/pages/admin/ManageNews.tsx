@@ -2,13 +2,15 @@ import React, { useState } from 'react';
 import { db, storage } from '../../lib/firebase';
 import { doc, deleteDoc } from 'firebase/firestore';
 import { ref, deleteObject } from 'firebase/storage';
-import { Edit2, Trash2, Search, Filter, Calendar, User, ExternalLink, Copy } from 'lucide-react';
+import { Radio, Edit2, Trash2, Search, Filter, Calendar, User, ExternalLink, Copy } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { useNews, type NewsArticle } from '../../hooks/useNews';
 import EditNewsModal from '../../components/admin/EditNewsModal';
 import ConfirmationModal from '../../components/admin/ConfirmationModal';
 import Toast from '../../components/ui/Toast';
 
 const ManageNews: React.FC = () => {
+    const navigate = useNavigate();
     const { news, loading, formatTime } = useNews('All', 100);
     const [searchTerm, setSearchTerm] = useState('');
     const [filterCategory, setFilterCategory] = useState('All');
@@ -155,6 +157,7 @@ const ManageNews: React.FC = () => {
                                         <div className="flex items-center justify-end gap-2 text-right">
                                             <button onClick={() => window.open(`/news/${item.id}`, '_blank')} className="p-3 rounded-xl bg-gray-50 text-gray-500 hover:text-primary transition-all"><ExternalLink size={16} /></button>
                                             <button onClick={() => handleCopyLink(item.id)} className={`p-3 rounded-xl transition-all ${copiedId === item.id ? 'bg-green-500 text-white' : 'bg-gray-50 text-gray-500 hover:text-primary'}`}><Copy size={16} /></button>
+                                            <button onClick={() => navigate(`/admin/live/${item.id}`)} title="Live updates" className={`p-3 rounded-xl transition-all ${(item.isLive || item.showInLive) ? 'bg-red-50 text-red-600' : 'bg-gray-50 text-gray-500 hover:text-red-600'}`}><Radio size={16} /></button>
                                             <button onClick={() => setEditingArticle(item)} className="p-3 rounded-xl bg-gray-50 text-gray-500 hover:text-primary transition-all"><Edit2 size={16} /></button>
                                             <button onClick={() => handleDeleteClick(item.id, item.imageUrl)} className="p-3 rounded-xl bg-gray-50 text-gray-500 hover:text-primary transition-all"><Trash2 size={16} /></button>
                                         </div>
@@ -187,6 +190,7 @@ const ManageNews: React.FC = () => {
                                         <button onClick={() => handleCopyLink(item.id)} className="p-2 rounded-lg bg-gray-50 text-gray-500"><Copy size={14} /></button>
                                     </div>
                                     <div className="flex items-center gap-2">
+                                        <button onClick={() => navigate(`/admin/live/${item.id}`)} title="Live updates" className={`p-2 rounded-lg ${(item.isLive || item.showInLive) ? 'bg-red-50 text-red-600' : 'bg-gray-50 text-gray-500'}`}><Radio size={14} /></button>
                                         <button onClick={() => setEditingArticle(item)} className="p-2 rounded-lg bg-blue-50 text-blue-600"><Edit2 size={14} /></button>
                                         <button onClick={() => handleDeleteClick(item.id, item.imageUrl)} className="p-2 rounded-lg bg-primary/5 text-primary"><Trash2 size={14} /></button>
                                     </div>

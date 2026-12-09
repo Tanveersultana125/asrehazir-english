@@ -8,6 +8,7 @@ import Toast from '../components/ui/Toast';
 import { useAuth } from '../context/AuthContext';
 import { saveNewsArticle, unsaveNewsArticle, isNewsSaved } from '../lib/savedNews';
 import DOMPurify from 'dompurify';
+import LiveBlog from '../components/live/LiveBlog';
 import SocialShare from '../components/SocialShare';
 import { useMetaTags } from '../hooks/useMetaTags';
 import { AdBlock } from '../components/home/AdBlock';
@@ -355,6 +356,9 @@ const ArticleDetail: React.FC = () => {
                         <div className="prose prose-lg max-w-none">
                             {renderContentWithAds(article.content, article.contentFont || 'font-sans', article.postAdImageUrl, article.postAdLink)}
                         </div>
+
+                        {/* Live blog: timestamped updates with per-update sharing */}
+                        <LiveBlog articleId={article.id} articleTitle={article.title} isLive={!!(article.showInLive || article.isLive)} />
 
                         {/* Social Share Section (Dynamic) */}
                         <SocialShare url={window.location.href} title={article.title} />

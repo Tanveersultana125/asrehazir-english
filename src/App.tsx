@@ -9,6 +9,7 @@ import AdminLayout from './components/admin/AdminLayout';
 import AdminDashboard from './pages/admin/Dashboard';
 import AddNews from './pages/admin/AddNews';
 import ManageNews from './pages/admin/ManageNews';
+import LiveUpdatesAdmin from './pages/admin/LiveUpdatesAdmin';
 import AdsManagement from './pages/admin/AdsManagement';
 import ManageCategories from './pages/admin/ManageCategories';
 import ManageUsers from './pages/admin/ManageUsers';
@@ -79,6 +80,7 @@ function App() {
           <Route index element={<AdminDashboard />} />
           <Route path="add-news" element={<AddNews />} />
           <Route path="manage" element={<ManageNews />} />
+          <Route path="live/:id" element={<LiveUpdatesAdmin />} />
           <Route path="ads" element={<AdsManagement />} />
           <Route path="categories" element={<ManageCategories />} />
           <Route path="users" element={<ManageUsers />} />
