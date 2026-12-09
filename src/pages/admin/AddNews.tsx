@@ -37,10 +37,13 @@ const AddNews: React.FC = () => {
     const [isClearModalOpen, setIsClearModalOpen] = useState(false);
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
-    // Pick a valid default category once categories are known
+    // Keep the category valid for the chosen Page Section (e.g. South India -> only south
+    // states). Also fixes drafts saved with a category that doesn't belong to their section.
     useEffect(() => {
-        if (catsLoading || category) return;
-        const first = categoriesForSection(section, categories)[0];
+        if (catsLoading) return;
+        const allowed = categoriesForSection(section, categories);
+        if (allowed.some(c => c.name === category)) return;
+        const first = allowed[0];
         if (first) {
             setCategory(first.name);
             setSubCategory(first.subCategories[0] || '');

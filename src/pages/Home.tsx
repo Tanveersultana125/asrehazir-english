@@ -10,7 +10,7 @@ import { useNews } from '../hooks/useNews';
 import { useState, useEffect } from 'react';
 import { db } from '../lib/firebase';
 import { doc, onSnapshot } from 'firebase/firestore';
-import { normalizeSection } from '../lib/newsTaxonomy';
+import { ARTICLES_CATEGORY, SOUTH_CATEGORIES, normalizeSection } from '../lib/newsTaxonomy';
 
 const stripHtml = (html: string) => {
     const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -18,7 +18,13 @@ const stripHtml = (html: string) => {
 };
 
 export function Home() {
-    const { news, loading, formatTime } = useNews('All', 50);
+    const { news: allNews, loading, formatTime } = useNews('All', 50);
+    // Articles & Essays are kept separate: they only appear in their own block,
+    // never mixed into the news blocks.
+    const isArticle = (n: { section?: string; category?: string }) =>
+        n.section === ARTICLES_CATEGORY || n.category === ARTICLES_CATEGORY;
+    const news = allNews.filter(n => !isArticle(n));
+    const articles = allNews.filter(isArticle);
     const [livePageEnabled, setLivePageEnabled] = useState(true);
 
     useEffect(() => {
@@ -42,7 +48,14 @@ export function Home() {
     // remaining slots are filled with the newest posts so blocks are never empty.
     const bySection = (sec: string, start: number, end: number) => {
         const tagged = news.filter(n => normalizeSection(n.section) === sec);
-        const rest = news.filter(n => normalizeSection(n.section) !== sec);
+        let rest = news.filter(n => normalizeSection(n.section) !== sec);
+        // South India only ever shows south-state news, never World/National filler
+        if (sec === 'South India') {
+            // Older posts were tagged "Regional" with National/World categories — keep them out too
+            const isSouth = (n: { category: string }) => SOUTH_CATEGORIES.includes(n.category);
+            rest = rest.filter(isSouth);
+            return [...tagged.filter(isSouth), ...rest].slice(0, end - start);
+        }
         return [...tagged, ...rest.slice(start)].slice(0, end - start);
     };
 
@@ -159,7 +172,7 @@ export function Home() {
                     {/* 2. Articles & Essays (Moved UP) */}
                     <CategoryGridSection
                         category="Articles & Essays"
-                        items={news.filter(n => n.section === 'Articles & Essays' || n.category === 'Articles & Essays' || n.category === 'Business' || n.category === 'Technology')}
+                        items={articles}
                         formatTime={formatTime}
                     />
 
