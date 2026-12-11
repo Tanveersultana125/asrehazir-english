@@ -34,11 +34,34 @@ const renderContentWithAds = (content: string, fontClass: string, postAdImageUrl
     // Split into top-level blocks (paragraphs with any attributes, headings, lists, ...)
     // using the browser's parser, so no markup is lost or shown as text.
     const doc = new DOMParser().parseFromString(sanitized, 'text/html');
+    // Text pasted from Word / websites carries its own layout (left alignment, indents, margins,
+    // font sizes) that makes lines uneven. Drop those so every article uses the same clean layout;
+    // colours, bold, italics and the editor's center/right alignment are kept.
+    const layoutProps = ['text-align', 'text-indent', 'margin', 'margin-left', 'margin-right', 'margin-top',
+        'margin-bottom', 'padding', 'padding-left', 'padding-right', 'line-height', 'font-size', 'font-family',
+        'letter-spacing', 'word-spacing', 'white-space', 'width', 'max-width'];
+    doc.body.querySelectorAll<HTMLElement>('[style]').forEach(el => {
+        layoutProps.forEach(p => el.style.removeProperty(p));
+        if (!el.getAttribute('style')?.trim()) el.removeAttribute('style');
+    });
+    doc.body.querySelectorAll('.ql-align-left, .ql-align-justify').forEach(el => {
+        el.classList.remove('ql-align-left', 'ql-align-justify');
+    });
+    const escapeText = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const paragraphs = Array.from(doc.body.childNodes)
-        .map(node => node.nodeType === Node.ELEMENT_NODE
-            ? (node as Element).outerHTML
-            : (node.textContent || '').trim().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'))
-        .filter(Boolean);
+        .map(node => {
+            if (node.nodeType === Node.ELEMENT_NODE) {
+                const el = node as Element;
+                // Inline elements and <br> at the top level become their own paragraph
+                if (el.tagName === 'BR') return '';
+                const isBlock = /^(P|DIV|H[1-6]|UL|OL|BLOCKQUOTE|FIGURE|IMG|IFRAME|TABLE|PRE|HR|VIDEO)$/.test(el.tagName);
+                return isBlock ? el.outerHTML : `<p>${el.outerHTML}</p>`;
+            }
+            const text = (node.textContent || '').trim();
+            return text ? `<p>${escapeText(text)}</p>` : '';
+        })
+        // Skip empty paragraphs (<p><br></p>) that only add uneven gaps
+        .filter(html => html && !/^<p[^>]*>(\s|<br\s*\/?>)*<\/p>$/i.test(html));
 
     if (paragraphs.length === 0) {
         return <div className={`article-content text-gray-800 leading-relaxed mb-6 text-base md:text-xl ${fontClass}`} dangerouslySetInnerHTML={{ __html: sanitized }} />;
