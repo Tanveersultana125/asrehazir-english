@@ -196,6 +196,19 @@
   @apply min-h-[300px];
 }
 
+/* Article body: justified paragraphs, words never cut in the middle */
+.article-content p {
+  text-align: justify;
+  word-break: normal;
+  overflow-wrap: break-word;
+  hyphens: none;
+}
+
+.article-content .ql-align-justify { text-align: justify; }
+.article-content .ql-align-center { text-align: center; }
+.article-content .ql-align-right { text-align: right; }
+.article-content .ql-align-left { text-align: left; }
+
 .quill-wrapper .ql-toolbar {
   @apply rounded-t-3xl border-gray-100 !important;
 }

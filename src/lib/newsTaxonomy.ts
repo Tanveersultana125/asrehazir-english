@@ -52,7 +52,7 @@ export const PAGE_SECTIONS: PageSection[] = [
     { name: 'Breaking News', where: 'Scrolling "Breaking" ticker at the top of every page' },
     { name: 'Latest News', where: 'Homepage "Latest News" list' },
     { name: 'South India', where: 'Homepage "South India" block', categories: SOUTH_CATEGORIES },
-    { name: 'Must Watch', where: 'Homepage "Must Watch" video strip' },
+    { name: 'Must Watch', where: 'Homepage "Must Watch" video strip', categories: ['Videos'] },
     { name: 'Articles & Essays', where: 'Homepage "Articles & Essays" block (separate from news)', categories: [ARTICLES_CATEGORY] },
 ];
 

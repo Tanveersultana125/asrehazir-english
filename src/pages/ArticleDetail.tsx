@@ -28,9 +28,17 @@ const getCategoryPath = (category: string) => {
 const renderContentWithAds = (content: string, fontClass: string, postAdImageUrl?: string, postAdLink?: string) => {
     if (!content) return null;
 
-    const sanitized = DOMPurify.sanitize(content);
-    // Split by paragraph tags while keeping the tags
-    const paragraphs = sanitized.match(/<p>.*?<\/p>|[^<]+/g) || [];
+    // Pasted text often joins every word with non-breaking spaces (&nbsp;), which turns a
+    // whole paragraph into one "word" that the browser can only cut mid-word. Use normal spaces.
+    const sanitized = DOMPurify.sanitize(content).replace(/&nbsp;| /g, ' ');
+    // Split into top-level blocks (paragraphs with any attributes, headings, lists, ...)
+    // using the browser's parser, so no markup is lost or shown as text.
+    const doc = new DOMParser().parseFromString(sanitized, 'text/html');
+    const paragraphs = Array.from(doc.body.childNodes)
+        .map(node => node.nodeType === Node.ELEMENT_NODE
+            ? (node as Element).outerHTML
+            : (node.textContent || '').trim().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'))
+        .filter(Boolean);
 
     if (paragraphs.length === 0) {
         return <div className={`article-content text-gray-800 leading-relaxed mb-6 text-base md:text-xl ${fontClass}`} dangerouslySetInnerHTML={{ __html: sanitized }} />;
