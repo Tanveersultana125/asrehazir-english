@@ -8,6 +8,7 @@ import { useNews, type NewsArticle } from '../../hooks/useNews';
 import EditNewsModal from '../../components/admin/EditNewsModal';
 import ConfirmationModal from '../../components/admin/ConfirmationModal';
 import Toast from '../../components/ui/Toast';
+import { publicUrl } from '../../lib/siteUrl';
 
 const ManageNews: React.FC = () => {
     const navigate = useNavigate();
@@ -57,7 +58,7 @@ const ManageNews: React.FC = () => {
     };
 
     const handleCopyLink = (id: string) => {
-        const url = `${window.location.origin}/news/${id}`;
+        const url = publicUrl(`/news/${id}`);
         navigator.clipboard.writeText(url);
         setCopiedId(id);
         setTimeout(() => setCopiedId(null), 2000);

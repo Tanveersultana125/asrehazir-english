@@ -3,6 +3,7 @@ import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { Facebook, Link2, Check, Share2, X as XIcon, Star } from 'lucide-react';
 import { type LiveUpdate, sortNewestFirst, updateAnchor } from './liveTypes';
+import { publicUrl } from '../../lib/siteUrl';
 
 const WhatsAppIcon = ({ size = 16 }: { size?: number }) => (
     <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -34,7 +35,7 @@ interface UpdateShareProps {
 
 const UpdateShare: React.FC<UpdateShareProps> = ({ update, articleTitle }) => {
     const [copied, setCopied] = useState(false);
-    const url = `${window.location.origin}${window.location.pathname}#${updateAnchor(update.id)}`;
+    const url = publicUrl(`${window.location.pathname}#${updateAnchor(update.id)}`);
     const text = update.title ? `${update.title} | ${articleTitle}` : articleTitle;
     const eUrl = encodeURIComponent(url);
     const eText = encodeURIComponent(text);
