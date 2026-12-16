@@ -22,6 +22,13 @@ const stripHtml = (s = '') =>
         .replace(/\s+/g, ' ')
         .trim();
 
+// WhatsApp silently drops og:images larger than ~300 KB, and uploads are often
+// 1 MB+ PNGs. Ask Cloudinary for a 1200x630 compressed JPG instead.
+const previewImage = (url = '') =>
+    /res\.cloudinary\.com\/[^/]+\/image\/upload\//.test(url)
+        ? url.replace('/image/upload/', '/image/upload/w_1200,h_630,c_fill,g_auto,q_auto:good,f_jpg/')
+        : url;
+
 async function fetchArticle(id) {
     const url = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/news/${encodeURIComponent(id)}`;
     const res = await fetch(url);
@@ -54,7 +61,7 @@ export default async function handler(req, res) {
     const description =
         (article?.subHeadline || stripHtml(article?.content)).slice(0, 200) ||
         'Latest news from Asre Hazir';
-    const image = article?.imageUrl || `${origin}/logo.png`;
+    const image = previewImage(article?.imageUrl) || `${origin}/logo.png`;
 
     const tags = `
     <title>${escapeHtml(title)} - ${SITE_NAME}</title>
@@ -65,6 +72,9 @@ export default async function handler(req, res) {
     <meta property="og:title" content="${escapeHtml(title)}" />
     <meta property="og:description" content="${escapeHtml(description)}" />
     <meta property="og:image" content="${escapeHtml(image)}" />
+    <meta property="og:image:secure_url" content="${escapeHtml(image)}" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="${escapeHtml(title)}" />
     <meta property="og:url" content="${escapeHtml(pageUrl)}" />
     <meta name="twitter:card" content="summary_large_image" />
