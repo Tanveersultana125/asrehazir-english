@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { db, auth } from '../../lib/firebase';
 import { collection, addDoc, serverTimestamp, query, orderBy, limit, getDocs } from 'firebase/firestore';
 import { uploadImage } from '../../lib/cloudinary';
+import { warmSharePreview } from '../../lib/sharePreview';
 import { Image as ImageIcon, Send, Layout, Type, FileText, Tag, Trash2, Sparkles, CheckCircle2, List, Activity, Hash, Loader, X, ChevronDown } from 'lucide-react';
 
 import ReactQuill from 'react-quill-new';
@@ -215,6 +216,8 @@ const AddNews: React.FC = () => {
             };
 
             const docRef = await addDoc(collection(db, 'news'), docData);
+            // Build the WhatsApp preview image now, so the first share shows it instantly.
+            warmSharePreview(docRef.id, imageUrl);
 
             // Trigger Push Notification record if requested
             if (sendPush) {

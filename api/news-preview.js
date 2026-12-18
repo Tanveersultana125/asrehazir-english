@@ -23,16 +23,19 @@ const stripHtml = (s = '') =>
         .replace(/\s+/g, ' ')
         .trim();
 
-// WhatsApp silently drops og:images larger than ~300 KB, and uploads are often
-// 1 MB+ PNGs. Ask Cloudinary for a 1200x630 compressed JPG instead.
+// WhatsApp silently drops og:images larger than ~300 KB and shows the card late
+// when the image is slow. Ask Cloudinary for a small (~60-80 KB) 800x420 JPG with
+// a plain centre crop, which it builds far faster than the AI g_auto crop.
+// Keep in sync with PREVIEW_TRANSFORM in src/lib/sharePreview.ts (it pre-warms it).
+const PREVIEW_TRANSFORM = 'w_800,h_420,c_fill,g_center,q_auto:eco,f_jpg';
 const previewImage = (url = '') =>
     /res\.cloudinary\.com\/[^/]+\/image\/upload\//.test(url)
-        ? url.replace('/image/upload/', '/image/upload/w_1200,h_630,c_fill,g_auto,q_auto:good,f_jpg/')
+        ? url.replace('/image/upload/', `/image/upload/${PREVIEW_TRANSFORM}/`)
         : url;
 
 async function fetchArticle(id) {
     const url = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/news/${encodeURIComponent(id)}`;
-    const res = await fetch(url);
+    const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
     if (!res.ok) return null;
     const doc = await res.json();
     const f = doc.fields || {};
@@ -45,18 +48,35 @@ async function fetchArticle(id) {
     };
 }
 
+// The app shell only changes on deploy, and a new deploy starts new instances,
+// so keep it in memory instead of downloading it on every request.
+let shellCache = '';
+async function getShell(origin) {
+    if (shellCache) return shellCache;
+    try {
+        const r = await fetch(`${origin}/index.html`, { signal: AbortSignal.timeout(3000) });
+        if (r.ok) {
+            const text = await r.text();
+            if (text.includes('</head>')) shellCache = text;
+            return text;
+        }
+    } catch {
+        /* fall back to a minimal page */
+    }
+    return '';
+}
+
 export default async function handler(req, res) {
     const id = String(req.query.id || '').split('/')[0];
     const host = req.headers['x-forwarded-host'] || req.headers.host;
     const origin = `https://${host}`;
     const pageUrl = `${origin}/news/${id}`;
 
-    let article = null;
-    try {
-        if (id) article = await fetchArticle(id);
-    } catch {
-        article = null;
-    }
+    // Fetch the article and the app shell at the same time, not one after the other.
+    const [article, shell] = await Promise.all([
+        id ? fetchArticle(id).catch(() => null) : null,
+        getShell(origin),
+    ]);
 
     const title = article?.title || `${SITE_NAME} - English News`;
     const description =
@@ -74,8 +94,9 @@ export default async function handler(req, res) {
     <meta property="og:description" content="${escapeHtml(description)}" />
     <meta property="og:image" content="${escapeHtml(image)}" />
     <meta property="og:image:secure_url" content="${escapeHtml(image)}" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
+    ${article?.imageUrl ? '<meta property="og:image:type" content="image/jpeg" />' : ''}
+    <meta property="og:image:width" content="800" />
+    <meta property="og:image:height" content="420" />
     <meta property="og:image:alt" content="${escapeHtml(title)}" />
     <meta property="og:url" content="${escapeHtml(pageUrl)}" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -83,16 +104,9 @@ export default async function handler(req, res) {
     <meta name="twitter:description" content="${escapeHtml(description)}" />
     <meta name="twitter:image" content="${escapeHtml(image)}" />`;
 
-    // Serve the real app shell with the tags injected, so anything routed here
-    // still gets a working page.
-    let html = '';
-    try {
-        const shell = await fetch(`${origin}/index.html`);
-        if (shell.ok) html = await shell.text();
-    } catch {
-        html = '';
-    }
-
+    // Every visitor to /news/:id comes through here (WhatsApp Desktop/Web use a
+    // normal browser user-agent), so always serve the real app shell with tags.
+    let html = shell;
     if (html && html.includes('</head>')) {
         html = html
             .replace(/<title>[\s\S]*?<\/title>/i, '')
@@ -103,6 +117,13 @@ export default async function handler(req, res) {
     }
 
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.setHeader('Cache-Control', 'public, s-maxage=600, stale-while-revalidate=86400');
+    // Cache a real card at the edge (served stale while refreshing) so shares are
+    // instant; a fallback card (article missing / Firestore slow) only briefly.
+    res.setHeader(
+        'Cache-Control',
+        article?.title
+            ? 'public, s-maxage=3600, stale-while-revalidate=86400'
+            : 'public, s-maxage=60'
+    );
     res.status(200).send(html);
 }

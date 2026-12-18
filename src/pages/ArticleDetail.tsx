@@ -13,6 +13,7 @@ import SocialShare from '../components/SocialShare';
 import { useMetaTags } from '../hooks/useMetaTags';
 import { AdBlock } from '../components/home/AdBlock';
 import { publicUrl } from '../lib/siteUrl';
+import { warmSharePreview } from '../lib/sharePreview';
 
 const getCategoryPath = (category: string) => {
     const cat = category.toLowerCase();
@@ -130,6 +131,7 @@ const ArticleDetail: React.FC = () => {
                         ...data
                     } as NewsArticle;
                     setArticle(fetchedArticle);
+                    warmSharePreview(docSnap.id, (data as any).imageUrl);
 
                     // Fetch related news from same category
                     const relatedQuery = query(
